@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { getSchedule, saveSchedule, parseTabSeparatedData } from "@/lib/storage";
+import { parseTabSeparatedData } from "@/lib/storage";
+import { fetchMealData, saveMealData } from "@/lib/api";
+import type { MealEntry } from "@/lib/storage";
 
 const DIRECT_SAMPLE = `date\tmenu\tusers
 2026-05-12\t갈비탕\t김형진,오현찬
@@ -53,34 +55,26 @@ function convertSpreadsheet(raw: string): { entries: ConvertedEntry[]; error: st
   }
 
   const grouped = new Map<string, { menu: string; users: string[] }>();
-
   for (let r = 1; r < lines.length; r++) {
     const cols = lines[r].split("\t");
     const userName = (cols[0] ?? "").trim();
     if (!userName) continue;
-
     for (const { index, date } of dateColumns) {
       const menu = (cols[index] ?? "").trim();
       if (!menu) continue;
       const key = `${date}__${menu}`;
-      if (!grouped.has(key)) {
-        grouped.set(key, { menu, users: [] });
-      }
+      if (!grouped.has(key)) grouped.set(key, { menu, users: [] });
       grouped.get(key)!.users.push(userName);
     }
   }
 
   const entries: ConvertedEntry[] = Array.from(grouped.entries())
-    .map(([key, val]) => {
-      const date = key.split("__")[0];
-      return { date, menu: val.menu, users: val.users };
-    })
+    .map(([key, val]) => ({ date: key.split("__")[0], menu: val.menu, users: val.users }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
   if (entries.length === 0) {
     return { entries: [], error: "변환된 데이터가 없습니다. 셀에 메뉴 이름이 입력되어 있는지 확인해주세요." };
   }
-
   return { entries, error: null };
 }
 
@@ -99,18 +93,30 @@ export default function Admin() {
   const [converterResult, setConverterResult] = useState<ConvertedEntry[] | null>(null);
   const [converterError, setConverterError] = useState("");
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
-  const [applyFromConverterStatus, setApplyFromConverterStatus] = useState<"idle" | "success">("idle");
+  const [applyStatus, setApplyStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
 
   const [raw, setRaw] = useState("");
-  const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
-  const [message, setMessage] = useState("");
-  const [preview, setPreview] = useState(getSchedule);
+  const [directStatus, setDirectStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
+  const [directMessage, setDirectMessage] = useState("");
+  const [preview, setPreview] = useState<MealEntry[]>([]);
+  const [previewLoaded, setPreviewLoaded] = useState(false);
+
+  async function loadPreview() {
+    if (previewLoaded) return;
+    try {
+      const data = await fetchMealData();
+      setPreview(data);
+      setPreviewLoaded(true);
+    } catch {
+      /* ignore */
+    }
+  }
 
   function handleConvert() {
     setConverterError("");
     setConverterResult(null);
     setCopyState("idle");
-    setApplyFromConverterStatus("idle");
+    setApplyStatus("idle");
     if (!converterInput.trim()) {
       setConverterError("데이터를 붙여넣어 주세요.");
       return;
@@ -132,41 +138,61 @@ export default function Admin() {
     });
   }
 
-  function handleApplyFromConverter() {
+  async function handleApplyFromConverter() {
     if (!converterResult) return;
-    saveSchedule(converterResult);
-    setPreview(converterResult);
-    window.dispatchEvent(new Event("meal-schedule-updated"));
-    setApplyFromConverterStatus("success");
-    setTimeout(() => setApplyFromConverterStatus("idle"), 3000);
+    setApplyStatus("saving");
+    try {
+      await saveMealData(converterResult);
+      setPreview(converterResult);
+      setPreviewLoaded(true);
+      window.dispatchEvent(new Event("meal-schedule-updated"));
+      setApplyStatus("success");
+      setTimeout(() => setApplyStatus("idle"), 3000);
+    } catch {
+      setApplyStatus("error");
+      setTimeout(() => setApplyStatus("idle"), 3000);
+    }
   }
 
-  function handleApplyDirect() {
+  async function handleApplyDirect() {
     if (!raw.trim()) {
-      setStatus("error");
-      setMessage("데이터를 입력해주세요.");
+      setDirectStatus("error");
+      setDirectMessage("데이터를 입력해주세요.");
       return;
     }
     const entries = parseTabSeparatedData(raw);
     if (entries.length === 0) {
-      setStatus("error");
-      setMessage("올바른 형식의 데이터가 아닙니다. 헤더(date / menu / users)를 확인해주세요.");
+      setDirectStatus("error");
+      setDirectMessage("올바른 형식의 데이터가 아닙니다. 헤더(date / menu / users)를 확인해주세요.");
       return;
     }
-    saveSchedule(entries);
-    setPreview(entries);
-    window.dispatchEvent(new Event("meal-schedule-updated"));
-    setStatus("success");
-    setMessage(`${entries.length}개의 일정이 저장되었습니다.`);
+    setDirectStatus("saving");
+    try {
+      await saveMealData(entries);
+      setPreview(entries);
+      setPreviewLoaded(true);
+      window.dispatchEvent(new Event("meal-schedule-updated"));
+      setDirectStatus("success");
+      setDirectMessage(`${entries.length}개의 일정이 저장되었습니다.`);
+    } catch {
+      setDirectStatus("error");
+      setDirectMessage("저장에 실패했습니다. 잠시 후 다시 시도해주세요.");
+    }
   }
 
-  function handleClearDirect() {
-    saveSchedule([]);
-    setPreview([]);
-    setRaw("");
-    setStatus("idle");
-    setMessage("");
-    window.dispatchEvent(new Event("meal-schedule-updated"));
+  async function handleClearDirect() {
+    setDirectStatus("saving");
+    try {
+      await saveMealData([]);
+      setPreview([]);
+      setRaw("");
+      setDirectStatus("idle");
+      setDirectMessage("");
+      window.dispatchEvent(new Event("meal-schedule-updated"));
+    } catch {
+      setDirectStatus("error");
+      setDirectMessage("초기화에 실패했습니다.");
+    }
   }
 
   const tsvOutput = converterResult ? entriesToTsv(converterResult) : "";
@@ -189,7 +215,7 @@ export default function Admin() {
           <button
             key={m}
             data-testid={`tab-${m}`}
-            onClick={() => setMode(m)}
+            onClick={() => { setMode(m); loadPreview(); }}
             className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150"
             style={
               mode === m
@@ -244,7 +270,7 @@ export default function Admin() {
                 setConverterError("");
                 setConverterResult(null);
                 setCopyState("idle");
-                setApplyFromConverterStatus("idle");
+                setApplyStatus("idle");
               }}
               placeholder={CONVERTER_SAMPLE}
               className="w-full rounded-2xl p-4 text-sm resize-none focus:outline-none transition-all"
@@ -279,10 +305,7 @@ export default function Admin() {
             data-testid="button-convert"
             onClick={handleConvert}
             className="w-full py-3.5 rounded-2xl text-sm font-bold transition-all active:scale-95"
-            style={{
-              background: "hsl(var(--primary))",
-              color: "hsl(var(--primary-foreground))",
-            }}
+            style={{ background: "hsl(var(--primary))", color: "hsl(var(--primary-foreground))" }}
           >
             변환하기
           </button>
@@ -308,10 +331,7 @@ export default function Admin() {
                             color: "hsl(142 72% 55%)",
                             border: "1px solid hsl(142 72% 50% / 0.3)",
                           }
-                        : {
-                            background: "hsl(var(--secondary))",
-                            color: "hsl(var(--secondary-foreground))",
-                          }
+                        : { background: "hsl(var(--secondary))", color: "hsl(var(--secondary-foreground))" }
                     }
                   >
                     {copyState === "copied" ? "✓ 복사됨" : "복사"}
@@ -357,13 +377,20 @@ export default function Admin() {
                 <button
                   data-testid="button-apply-from-converter"
                   onClick={handleApplyFromConverter}
-                  className="w-full py-3.5 rounded-2xl text-sm font-bold transition-all active:scale-95"
+                  disabled={applyStatus === "saving"}
+                  className="w-full py-3.5 rounded-2xl text-sm font-bold transition-all active:scale-95 disabled:opacity-60"
                   style={
-                    applyFromConverterStatus === "success"
+                    applyStatus === "success"
                       ? {
                           background: "hsl(142 72% 50% / 0.15)",
                           color: "hsl(142 72% 55%)",
                           border: "1px solid hsl(142 72% 50% / 0.3)",
+                        }
+                      : applyStatus === "error"
+                      ? {
+                          background: "hsl(0 72% 55% / 0.1)",
+                          color: "hsl(0 72% 60%)",
+                          border: "1px solid hsl(0 72% 55% / 0.3)",
                         }
                       : {
                           background: "hsl(221 83% 60% / 0.15)",
@@ -372,12 +399,16 @@ export default function Admin() {
                         }
                   }
                 >
-                  {applyFromConverterStatus === "success"
-                    ? "✓ 앱에 적용되었습니다"
+                  {applyStatus === "saving"
+                    ? "저장 중..."
+                    : applyStatus === "success"
+                    ? "✓ 저장되었습니다 — 모든 기기에 반영됩니다"
+                    : applyStatus === "error"
+                    ? "저장 실패 — 다시 시도해주세요"
                     : "앱에 바로 적용하기"}
                 </button>
                 <p className="text-xs text-center" style={{ color: "hsl(var(--muted-foreground))" }}>
-                  오늘·이번주·이번달 탭이 즉시 업데이트됩니다
+                  서버에 저장되어 모든 기기에서 동일하게 보입니다
                 </p>
               </div>
             </>
@@ -417,8 +448,8 @@ export default function Admin() {
               value={raw}
               onChange={(e) => {
                 setRaw(e.target.value);
-                setStatus("idle");
-                setMessage("");
+                setDirectStatus("idle");
+                setDirectMessage("");
               }}
               placeholder={DIRECT_SAMPLE}
               className="w-full rounded-2xl p-4 text-sm resize-none focus:outline-none transition-all"
@@ -435,11 +466,11 @@ export default function Admin() {
             />
           </div>
 
-          {status !== "idle" && (
+          {directStatus !== "idle" && directMessage && (
             <div
               className="rounded-xl px-4 py-3 text-sm font-medium"
               style={
-                status === "success"
+                directStatus === "success"
                   ? {
                       background: "hsl(142 72% 50% / 0.12)",
                       color: "hsl(142 72% 55%)",
@@ -453,7 +484,7 @@ export default function Admin() {
               }
               data-testid="status-admin"
             >
-              {message}
+              {directMessage}
             </div>
           )}
 
@@ -461,22 +492,18 @@ export default function Admin() {
             <button
               data-testid="button-apply"
               onClick={handleApplyDirect}
-              className="flex-1 py-3.5 rounded-2xl text-sm font-bold transition-all active:scale-95"
-              style={{
-                background: "hsl(var(--primary))",
-                color: "hsl(var(--primary-foreground))",
-              }}
+              disabled={directStatus === "saving"}
+              className="flex-1 py-3.5 rounded-2xl text-sm font-bold transition-all active:scale-95 disabled:opacity-60"
+              style={{ background: "hsl(var(--primary))", color: "hsl(var(--primary-foreground))" }}
             >
-              적용하기
+              {directStatus === "saving" ? "저장 중..." : "적용하기"}
             </button>
             <button
               data-testid="button-clear"
               onClick={handleClearDirect}
-              className="px-5 py-3.5 rounded-2xl text-sm font-semibold transition-all active:scale-95"
-              style={{
-                background: "hsl(var(--secondary))",
-                color: "hsl(var(--secondary-foreground))",
-              }}
+              disabled={directStatus === "saving"}
+              className="px-5 py-3.5 rounded-2xl text-sm font-semibold transition-all active:scale-95 disabled:opacity-60"
+              style={{ background: "hsl(var(--secondary))", color: "hsl(var(--secondary-foreground))" }}
             >
               초기화
             </button>

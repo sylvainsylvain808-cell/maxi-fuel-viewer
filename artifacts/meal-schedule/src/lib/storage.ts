@@ -4,22 +4,7 @@ export interface MealEntry {
   users: string[];
 }
 
-const SCHEDULE_KEY = "meal_schedule";
 const USER_KEY = "meal_selected_user";
-
-export function getSchedule(): MealEntry[] {
-  try {
-    const raw = localStorage.getItem(SCHEDULE_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as MealEntry[];
-  } catch {
-    return [];
-  }
-}
-
-export function saveSchedule(entries: MealEntry[]): void {
-  localStorage.setItem(SCHEDULE_KEY, JSON.stringify(entries));
-}
 
 export function getSelectedUser(): string {
   return localStorage.getItem(USER_KEY) ?? "";
@@ -44,10 +29,7 @@ export function parseTabSeparatedData(raw: string): MealEntry[] {
     const menu = (cols[menuIdx] ?? "").trim();
     const usersRaw = (cols[usersIdx] ?? "").trim();
     if (!date || !menu) continue;
-    const users = usersRaw
-      .split(",")
-      .map((u) => u.trim())
-      .filter(Boolean);
+    const users = usersRaw.split(",").map((u) => u.trim()).filter(Boolean);
     entries.push({ date, menu, users });
   }
   return entries;
