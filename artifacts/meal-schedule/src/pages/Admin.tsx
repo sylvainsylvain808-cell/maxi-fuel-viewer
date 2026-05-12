@@ -45,6 +45,30 @@ function convertSpreadsheet(raw: string): { entries: ConvertedEntry[]; error: st
   const header = lines[0].split("\t");
   if (header.length < 2) return { entries: [], error: "탭으로 구분된 데이터를 붙여넣어 주세요." };
 
+  const firstCell = header[0].trim().toLowerCase();
+
+  if (firstCell === "date" || firstCell === "날짜") {
+    const menuIdx = header.findIndex((h) => h.trim().toLowerCase() === "menu" || h.trim() === "메뉴");
+    const usersIdx = header.findIndex((h) => h.trim().toLowerCase() === "users" || h.trim() === "대상자" || h.trim() === "직원");
+    if (menuIdx === -1 || usersIdx === -1) {
+      return { entries: [], error: "헤더에 menu와 users 열이 필요합니다. (예: date\\tmenu\\tusers)" };
+    }
+    const entries: ConvertedEntry[] = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split("\t");
+      const date = (cols[0] ?? "").trim();
+      const menu = (cols[menuIdx] ?? "").trim();
+      const usersRaw = (cols[usersIdx] ?? "").trim();
+      if (!date || !menu) continue;
+      const users = usersRaw.split(",").map((u) => u.trim()).filter(Boolean);
+      entries.push({ date, menu, users });
+    }
+    if (entries.length === 0) {
+      return { entries: [], error: "변환된 데이터가 없습니다. 데이터 행을 확인해주세요." };
+    }
+    return { entries, error: null };
+  }
+
   const dateColumns: { index: number; date: string }[] = [];
   for (let i = 1; i < header.length; i++) {
     const date = parseDateHeader(header[i]);
