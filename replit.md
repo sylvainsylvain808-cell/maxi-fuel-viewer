@@ -1,44 +1,54 @@
-# [Project name]
+# 식사 일정
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A mobile-first meal schedule viewer for restaurant staff — lets staff check today's menu and whether they're on the meal list for today, the week, or the month.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/meal-schedule run dev` — run the web app (port 23573)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
 - `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Frontend: React + Vite + Tailwind CSS (no backend needed)
+- Data persistence: localStorage only (no database)
+- Routing: tab-based state (no router needed)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/meal-schedule/src/App.tsx` — root with bottom tab navigation
+- `artifacts/meal-schedule/src/pages/Today.tsx` — today's menu + user selection + meal status
+- `artifacts/meal-schedule/src/pages/Week.tsx` — this week's schedule
+- `artifacts/meal-schedule/src/pages/Month.tsx` — monthly calendar list view
+- `artifacts/meal-schedule/src/pages/Admin.tsx` — paste Excel/Sheets data and save to localStorage
+- `artifacts/meal-schedule/src/lib/storage.ts` — all localStorage read/write + parsing logic
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- No backend, no database — all data lives in localStorage
+- Admin tab parses tab-separated text (copied from Excel/Google Sheets) into JSON saved to localStorage
+- Tab changes dispatched via `window.dispatchEvent(new Event("meal-schedule-updated"))` so all tabs react instantly
+- Dark mode always-on (no toggle) — `dark` class applied to `document.documentElement` on mount
+- Mobile-first layout with fixed bottom nav and safe area insets
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **오늘**: Shows today's menu, lets staff pick their name, shows "오늘 식사 대상입니다" or "오늘은 식사 대상이 아닙니다"
+- **이번주**: Week view with a card per day showing menu and per-user meal status
+- **이번달**: Month list view with days highlighted when selected user has a meal
+- **관리**: Admin paste screen — paste tab-separated data from Excel/Google Sheets and click 적용하기
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Korean UI text throughout
+- Dark mode always on
+- Mobile-first design inspired by Toss/Linear/Notion Calendar
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Expected paste format: `date\tmenu\tusers` header row, then data rows with comma-separated names in the `users` column
+- Header must use English column names: `date`, `menu`, `users`
 
 ## Pointers
 
