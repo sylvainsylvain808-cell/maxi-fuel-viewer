@@ -6,8 +6,6 @@ import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 
 const rawPort = process.env.PORT;
 
-const port = Number(process.env.PORT || 5173)
-
 const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
