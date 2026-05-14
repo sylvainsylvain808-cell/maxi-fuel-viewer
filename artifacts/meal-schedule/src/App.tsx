@@ -7,7 +7,7 @@ import Admin from "@/pages/Admin";
 type Tab = "today" | "week" | "month" | "admin";
 
 const tabs: { id: Tab; label: string; icon: string }[] = [
-  { id: "today", label: "오늘", icon: "☀️" },
+  { id: "today", label: "식수체크", icon: "✅" },
   { id: "week", label: "이번주", icon: "📅" },
   { id: "month", label: "이번달", icon: "🗓️" },
   { id: "admin", label: "관리", icon: "⚙️" },
@@ -35,7 +35,7 @@ export default function App() {
         style={{
           flex: 1,
           overflowY: "auto",
-          paddingBottom: "calc(72px + env(safe-area-inset-bottom, 0px))",
+          paddingBottom: "calc(64px + env(safe-area-inset-bottom, 0px))",
         }}
       >
         {activeTab === "today" && <Today />}
@@ -50,9 +50,9 @@ export default function App() {
           bottom: 0,
           left: 0,
           right: 0,
-          background: "hsl(0 0% 9% / 0.92)",
-          backdropFilter: "blur(20px)",
-          WebkitBackdropFilter: "blur(20px)",
+          background: "hsl(0 0% 8% / 0.95)",
+          backdropFilter: "blur(24px)",
+          WebkitBackdropFilter: "blur(24px)",
           borderTop: "1px solid hsl(var(--border))",
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
           display: "flex",
@@ -73,32 +73,44 @@ export default function App() {
                 flexDirection: "column",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: "3px",
-                paddingTop: "10px",
-                paddingBottom: "10px",
+                gap: "2px",
+                paddingTop: "9px",
+                paddingBottom: "9px",
                 background: "none",
                 border: "none",
                 cursor: "pointer",
-                transition: "all 0.15s ease",
                 WebkitTapHighlightColor: "transparent",
+                position: "relative",
               }}
             >
+              {isActive && (
+                <span
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: "50%",
+                    transform: "translateX(-50%)",
+                    width: 32,
+                    height: 2,
+                    borderRadius: "0 0 2px 2px",
+                    background: "hsl(160 84% 39%)",
+                  }}
+                />
+              )}
               <span
                 style={{
-                  fontSize: "20px",
+                  fontSize: "18px",
                   lineHeight: 1,
-                  filter: isActive ? "none" : "grayscale(1) opacity(0.4)",
-                  transition: "filter 0.15s ease",
+                  filter: isActive ? "none" : "grayscale(1) opacity(0.35)",
                 }}
               >
                 {tab.icon}
               </span>
               <span
                 style={{
-                  fontSize: "11px",
+                  fontSize: "10px",
                   fontWeight: isActive ? 700 : 400,
-                  color: isActive ? "hsl(var(--primary))" : "hsl(var(--muted-foreground))",
-                  transition: "color 0.15s ease, font-weight 0.15s ease",
+                  color: isActive ? "hsl(160 84% 39%)" : "hsl(var(--muted-foreground))",
                   letterSpacing: "-0.01em",
                 }}
               >
