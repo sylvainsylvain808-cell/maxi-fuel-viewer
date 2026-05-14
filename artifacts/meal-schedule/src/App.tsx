@@ -1,20 +1,22 @@
 import { useState, useEffect } from "react";
 import Today from "@/pages/Today";
+import TodayMenu from "@/pages/TodayMenu";
 import Week from "@/pages/Week";
 import Month from "@/pages/Month";
 import Admin from "@/pages/Admin";
 
-type Tab = "today" | "week" | "month" | "admin";
+type Tab = "checkin" | "today" | "week" | "month" | "admin";
 
 const tabs: { id: Tab; label: string; icon: string }[] = [
-  { id: "today", label: "식수체크", icon: "✅" },
+  { id: "checkin", label: "식수체크", icon: "✅" },
+  { id: "today", label: "오늘", icon: "☀️" },
   { id: "week", label: "이번주", icon: "📅" },
   { id: "month", label: "이번달", icon: "🗓️" },
   { id: "admin", label: "관리", icon: "⚙️" },
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<Tab>("today");
+  const [activeTab, setActiveTab] = useState<Tab>("checkin");
 
   useEffect(() => {
     document.documentElement.classList.add("dark");
@@ -38,7 +40,8 @@ export default function App() {
           paddingBottom: "calc(64px + env(safe-area-inset-bottom, 0px))",
         }}
       >
-        {activeTab === "today" && <Today />}
+        {activeTab === "checkin" && <Today />}
+        {activeTab === "today" && <TodayMenu />}
         {activeTab === "week" && <Week />}
         {activeTab === "month" && <Month />}
         {activeTab === "admin" && <Admin />}
@@ -90,7 +93,7 @@ export default function App() {
                     top: 0,
                     left: "50%",
                     transform: "translateX(-50%)",
-                    width: 32,
+                    width: 28,
                     height: 2,
                     borderRadius: "0 0 2px 2px",
                     background: "hsl(160 84% 39%)",
@@ -99,7 +102,7 @@ export default function App() {
               )}
               <span
                 style={{
-                  fontSize: "18px",
+                  fontSize: "17px",
                   lineHeight: 1,
                   filter: isActive ? "none" : "grayscale(1) opacity(0.35)",
                 }}
@@ -108,10 +111,11 @@ export default function App() {
               </span>
               <span
                 style={{
-                  fontSize: "10px",
+                  fontSize: "9.5px",
                   fontWeight: isActive ? 700 : 400,
                   color: isActive ? "hsl(160 84% 39%)" : "hsl(var(--muted-foreground))",
                   letterSpacing: "-0.01em",
+                  whiteSpace: "nowrap",
                 }}
               >
                 {tab.label}
